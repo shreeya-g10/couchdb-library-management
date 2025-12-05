@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Library System - Strict Issue Rules</title>
+  <style>
+    /* --- CSS STYLES --- */
+    * { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; box-sizing: border-box; }
+    body { margin: 0; background: #f3f4f6; padding: 30px; }
+    
+    .container { background: white; max-width: 1200px; margin: auto; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    
+    h1 { text-align: center; color: #1f2937; margin-bottom: 5px; }
+    .subtitle { text-align: center; color: #6b7280; margin-bottom: 30px; font-size: 0.9rem; }
+
+    /* DASHBOARD */
+    .dashboard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+    .card { padding: 20px; border-radius: 10px; color: white; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .card h3 { margin: 0; font-size: 2rem; }
+    .bg-blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+    .bg-orange { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .bg-grey { background: linear-gradient(135deg, #6b7280, #4b5563); }
+
+    /* FORM */
+    .form-container { background: #f9fafb; padding: 25px; border-radius: 10px; border: 1px solid #e5e7eb; margin-bottom: 30px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+    
+    label { display: block; font-weight: 600; font-size: 0.85rem; color: #374151; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #d1d5db; outline: none; transition: 0.2s; }
+    input:focus { border-color: #3b82f6; ring: 2px solid #3b82f6; }
+    input:disabled { background: #e5e7eb; cursor: not-allowed; color: #888; }
+    
+    .locked-data { background-color: #eef2ff; border-color: #6366f1; color: #312e81; font-weight: bold; }
+
+    /* BUTTONS */
+    .btn-group { margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end; }
+    button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-save { background: #2563eb; color: white; }
+    .btn-clear { background: #9ca3af; color: white; }
+    .btn-edit { background: #10b981; color: white; padding: 6px 12px; font-size: 0.8rem; margin-right: 5px; }
+    .btn-delete { background: #ef4444; color: white; padding: 6px 12px; font-size: 0.8rem; }
+
+    /* TABLE */
+    .search-bar { margin-bottom: 15px; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; }
+    th { background: #1f2937; color: white; padding: 12px; text-align: left; font-size: 0.9rem; }
+    td { padding: 12px; border-bottom: 1px solid #e5e7eb; font-size: 0.9rem; color: #374151; }
+    tr:hover { background: #f9fafb; }
+    
+    /* BADGES */
+    .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+    .badge-avail { background: #d1fae5; color: #065f46; }
+    .badge-issued { background: #fef3c7; color: #92400e; }
+    .badge-returned { background: #e5e7eb; color: #374151; border: 1px solid #ccc; }
+    .badge-overdue { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📚 Library Management System</h1>
+  <p class="subtitle">Strict "One Student Per Book" Rule</p>
+
+  <div class="dashboard">
+    <div class="card bg-blue">
+      <h3 id="statTotal">0</h3>
+      <p>Total Books</p>
+    </div>
+    <div class="card bg-orange">
+      <h3 id="statIssued">0</h3>
+      <p>Currently Issued</p>
+    </div>
+    <div class="card bg-grey">
+      <h3 id="statReturned">0</h3>
+      <p>Books Returned</p>
+    </div>
+  </div>
+
+  <div class="form-container">
+    <h3 style="margin-top:0;">Manage Book</h3>
+    <form id="bookForm">
+      <input type="hidden" id="docId">
+      <input type="hidden" id="docRev">
+
+      <div class="form-grid">
+        <div>
+          <label>Book ID</label>
+          <input type="text" id="book_id" placeholder="e.g. B101" onblur="checkBookId()" required>
+        </div>
+        <div>
+          <label>Title</label>
+          <input type="text" id="title" required>
+        </div>
+        <div>
+          <label>Author</label>
+          <input type="text" id="author" required>
+        </div>
+        <div>
+          <label>Category</label>
+          <input type="text" id="category">
+        </div>
+        
+        <div>
+          <label>Status</label>
+          <select id="status" onchange="handleStatusChange()">
+            <option value="Available">Available</option>
+            <option value="Issued">Issued</option>
+            <option value="Returned">Returned</option>
+          </select>
+        </div>
+        
+        <div>
+            <label>Issued To / Returned By</label>
+            <input type="text" id="issued_to" placeholder="Type Student Name..." disabled>
+        </div>
+        <div>
+            <label>Issue Date</label>
+            <input type="date" id="issue_date" onchange="calculateDueDate()" disabled>
+        </div>
+        <div>
+            <label>Due Date (+10 Days)</label>
+            <input type="date" id="due_date" readonly disabled>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button type="submit" class="btn-save">Save Record</button>
+        <button type="button" onclick="resetForm()" class="btn-clear">Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search..." onkeyup="filterBooks()">
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title / Author</th>
+        <th>Status</th>
+        <th>Student Name</th>
+        <th>Due Date</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+const API = "/api/books"; 
+let globalBooks = [];
+
+// --- 1. CORE FUNCTIONS ---
+
+async function loadBooks() {
+  try {
+    const res = await fetch(API);
+    globalBooks = await res.json();
+    globalBooks.sort((a,b) => a.book_id.localeCompare(b.book_id));
+    
+    updateDashboard();
+    filterBooks();
+  } catch(e) { console.error("Load Error", e); }
+}
+
+function renderTable(books) {
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+
+  books.forEach(book => {
+    let statusBadge = "";
+    let rowColor = "";
+    let nameDisplay = "-";
+    let dateDisplay = "-";
+    let fineInfo = "";
+
+    if (book.status === 'Issued') {
+        const isOverdue = checkOverdue(book.due_date);
+        if (isOverdue.late) {
+            statusBadge = `<span class="badge badge-overdue">Overdue</span>`;
+            fineInfo = `<div style="color:red; font-size:0.8em; font-weight:bold;">Late: ${isOverdue.days} Days</div>`;
+            rowColor = "background-color: #fff1f2";
+        } else {
+            statusBadge = `<span class="badge badge-issued">Issued</span>`;
+        }
+        nameDisplay = `<strong>${book.issued_to}</strong>`;
+        dateDisplay = formatDate(book.due_date);
+    } 
+    else if (book.status === 'Returned') {
+        statusBadge = `<span class="badge badge-returned">Returned</span>`;
+        nameDisplay = `<span style="color:#555">${book.issued_to}</span>`;
+        dateDisplay = `<span style="color:#555">${formatDate(book.due_date)}</span>`;
+        rowColor = "background-color: #f9fafb";
+    } 
+    else {
+        statusBadge = `<span class="badge badge-avail">Available</span>`;
+    }
+
+    const tr = document.createElement("tr");
+    tr.style = rowColor;
+    tr.innerHTML = `
+      <td><strong>${book.book_id}</strong></td>
+      <td>${book.title}<br><span style="color:#666; font-size:0.8em">${book.author}</span></td>
+      <td>${statusBadge}</td>
+      <td>${nameDisplay}</td>
+      <td>${dateDisplay} ${fineInfo}</td>
+      <td>
+        <button class="btn-edit" onclick='editBook(${JSON.stringify(book).replace(/'/g, "&#39;")})'>Edit</button>
+        <button class="btn-delete" onclick='deleteBook("${book._id}", "${book._rev}")'>Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// --- 2. LOGIC: ALERT & RULES ---
+
+document.getElementById("bookForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const idVal = document.getElementById("docId").value;
+  const bookIdVal = document.getElementById("book_id").value;
+  const statusVal = document.getElementById("status").value;
+
+  // RULE: IF ISSUING, CHECK IF ALREADY ISSUED TO SOMEONE ELSE
+  if (statusVal === 'Issued') {
+      const conflict = globalBooks.find(b => 
+          b.book_id === bookIdVal &&       // Same Book ID
+          b.status === 'Issued' &&         // Is currently Issued
+          b._id !== idVal                  // Not the record we are currently editing
+      );
+
+      if (conflict) {
+          alert(`🚫 STOP: Book "${bookIdVal}" is currently ISSUED to ${conflict.issued_to}.\n\nYou cannot issue it to someone else until it is Returned.`);
+          return; // STOP SAVE
+      }
+  }
+
+  // Gather Data
+  const issuedToVal = document.getElementById("issued_to").value;
+  const issueDateVal = document.getElementById("issue_date").value;
+  const dueDateVal = document.getElementById("due_date").value;
+
+  const payload = {
+      book_id: bookIdVal,
+      title: document.getElementById("title").value,
+      author: document.getElementById("author").value,
+      category: document.getElementById("category").value,
+      status: statusVal,
+      // If Available, clear data. If Issued/Returned, keep data.
+      issued_to: (statusVal === 'Available') ? "" : issuedToVal,
+      issue_date: (statusVal === 'Available') ? "" : issueDateVal,
+      due_date: (statusVal === 'Available') ? "" : dueDateVal
+  };
+
+  const method = idVal ? "PUT" : "POST";
+  const url = idVal ? `${API}/${idVal}` : API;
+  if(idVal) payload._rev = document.getElementById("docRev").value;
+
+  await fetch(url, {
+      method: method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+  });
+
+  resetForm();
+  loadBooks();
+});
+
+// --- 3. UI HELPERS ---
+
+function handleStatusChange() {
+    const status = document.getElementById("status").value;
+    const nameInput = document.getElementById('issued_to');
+    const issueDateInput = document.getElementById('issue_date');
+
+    if (status === 'Issued' || status === 'Returned') {
+        nameInput.disabled = false; 
+        issueDateInput.disabled = false;
+        
+        if(status === 'Issued' && !issueDateInput.value) {
+            issueDateInput.value = new Date().toISOString().split('T')[0];
+            calculateDueDate();
+        }
+    } else {
+        nameInput.disabled = true; nameInput.value = "";
+        issueDateInput.disabled = true; issueDateInput.value = "";
+        document.getElementById('due_date').value = "";
+    }
+}
+
+function calculateDueDate() {
+    const issueDateVal = document.getElementById("issue_date").value;
+    if(!issueDateVal) return;
+    const date = new Date(issueDateVal);
+    date.setDate(date.getDate() + 10);
+    document.getElementById("due_date").value = date.toISOString().split('T')[0];
+}
+
+function checkBookId() {
+    const id = document.getElementById("book_id").value;
+    const match = globalBooks.find(b => b.book_id === id);
+    if(match) {
+        document.getElementById("title").value = match.title;
+        document.getElementById("author").value = match.author;
+        document.getElementById("category").value = match.category;
+        ['title','author','category'].forEach(f => {
+             document.getElementById(f).classList.add("locked-data");
+             document.getElementById(f).readOnly = true;
+        });
+    } else {
+        ['title','author','category'].forEach(f => {
+             document.getElementById(f).value = "";
+             document.getElementById(f).classList.remove("locked-data");
+             document.getElementById(f).readOnly = false;
+        });
+    }
+}
+
+function editBook(book) {
+    document.getElementById("docId").value = book._id;
+    document.getElementById("docRev").value = book._rev;
+    document.getElementById("book_id").value = book.book_id;
+    checkBookId(); 
+
+    document.getElementById("status").value = book.status;
+    document.getElementById("issued_to").value = book.issued_to || "";
+    document.getElementById("issue_date").value = book.issue_date || "";
+    document.getElementById("due_date").value = book.due_date || "";
+    
+    handleStatusChange();
+    window.scrollTo(0,0);
+}
+
+async function deleteBook(id, rev) {
+    if(confirm("Delete record?")) {
+        await fetch(`${API}/${id}?rev=${rev}`, { method: "DELETE" });
+        loadBooks();
+    }
+}
+
+function resetForm() {
+    document.getElementById("bookForm").reset();
+    document.getElementById("docId").value = "";
+    document.getElementById("docRev").value = "";
+    checkBookId();
+    handleStatusChange();
+}
+
+// Helpers
+function formatDate(d) { if(!d) return "-"; return new Date(d).toLocaleDateString(); }
+function checkOverdue(d) {
+    if(!d) return {late:false};
+    const diff = new Date() - new Date(d);
+    const days = Math.ceil(diff / (1000*60*60*24));
+    return days > 0 ? {late:true, days} : {late:false};
+}
+function updateDashboard() {
+    document.getElementById("statTotal").innerText = globalBooks.length;
+    document.getElementById("statIssued").innerText = globalBooks.filter(b => b.status === 'Issued').length;
+    document.getElementById("statReturned").innerText = globalBooks.filter(b => b.status === 'Returned').length;
+}
+function filterBooks() {
+    const term = document.getElementById("searchInput").value.toLowerCase();
+    renderTable(globalBooks.filter(b => JSON.stringify(b).toLowerCase().includes(term)));
+}
+
+loadBooks();
+</script>
+
+</body>
+</html>
